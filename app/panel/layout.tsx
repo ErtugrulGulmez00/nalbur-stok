@@ -1,5 +1,4 @@
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Sidebar } from "./sidebar";
@@ -32,7 +31,9 @@ export default async function PanelLayout({ children }: { children: React.ReactN
               <div className="user-avatar">{s.name.slice(0, 2).toUpperCase()}</div>
               <div className="user-name">{s.name}</div>
             </div>
-            <Link href="/cikis" className="btn btn-sm">Çıkış</Link>
+            <form action="/cikis" method="post">
+              <button type="submit" className="btn btn-sm">Çıkış</button>
+            </form>
           </div>
         </div>
         <div className="panel-content">{children}</div>
