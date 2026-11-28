@@ -1,0 +1,263 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Tenant {
+  id         String   @id @default(cuid())
+  name       String
+  slug       String   @unique
+  createdAt  DateTime @default(now())
+
+  users          User[]
+  categories     Category[]
+  products       Product[]
+  parties        Party[]
+  sales          Sale[]
+  purchases      Purchase[]
+  cashMovements  CashMovement[]
+  cashAccounts   CashAccount[]
+  shelves        Shelf[]
+  stockCounts    StockCount[]
+}
+
+model Shelf {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  code      String   // A-3, B-12, VITRIN-1
+  name      String?  // "Vidalar (kendinden delmeli)"
+  area      String?  // A koridoru, B koridoru, Vitrin, Depo
+  note      String?
+  createdAt DateTime @default(now())
+
+  products  Product[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+}
+
+model User {
+  id         String   @id @default(cuid())
+  tenantId   String
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  email      String   @unique
+  name       String
+  passwordHash String
+  role       String   @default("owner") // owner | cashier
+  createdAt  DateTime @default(now())
+
+  sales      Sale[]
+  purchases  Purchase[]
+
+  @@index([tenantId])
+}
+
+model Category {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name      String
+  products  Product[]
+
+  @@index([tenantId])
+}
+
+model Product {
+  id          String    @id @default(cuid())
+  tenantId    String
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  code        String    // short code e.g. V440
+  name        String
+  categoryId  String?
+  category    Category? @relation(fields: [categoryId], references: [id])
+  shelfId     String?
+  shelf       Shelf?    @relation(fields: [shelfId], references: [id])
+  unit        String    @default("adet") // adet, kg, metre, paket
+  purchasePrice Float   @default(0)
+  salePrice   Float     @default(0)
+  stock       Float     @default(0)
+  minStock    Float     @default(0)
+  vatRate     Int       @default(20)
+  createdAt   DateTime  @default(now())
+
+  saleItems         SaleItem[]
+  purchaseItems     PurchaseItem[]
+  stockCountItems   StockCountItem[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@index([shelfId])
+}
+
+model StockCount {
+  id         String   @id @default(cuid())
+  tenantId   String
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  number     Int
+  note       String?
+  createdAt  DateTime @default(now())
+
+  items      StockCountItem[]
+
+  @@unique([tenantId, number])
+  @@index([tenantId])
+}
+
+model StockCountItem {
+  id              String     @id @default(cuid())
+  stockCountId    String
+  stockCount      StockCount @relation(fields: [stockCountId], references: [id], onDelete: Cascade)
+  productId       String
+  product         Product    @relation(fields: [productId], references: [id])
+  expectedStock   Float      // sayım anındaki sistemdeki stok
+  countedStock    Float      // fiziksel olarak sayılan
+  difference      Float      // counted - expected
+}
+
+model Party {
+  id         String   @id @default(cuid())
+  tenantId   String
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  kind       String   // customer | supplier | both
+  name       String
+  phone      String?
+  taxNumber  String?
+  address    String?
+  balance    Float    @default(0) // positive = they owe us (customer); negative = we owe them (supplier)
+  createdAt  DateTime @default(now())
+
+  sales       Sale[]
+  purchases   Purchase[]
+  cariMovements CariMovement[]
+
+  @@index([tenantId])
+}
+
+model CashAccount {
+  id        String  @id @default(cuid())
+  tenantId  String
+  tenant    Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name      String  // Kasa, Ziraat Bankası, POS
+  kind      String  @default("cash") // cash | bank | pos
+  balance   Float   @default(0)
+
+  movements CashMovement[]
+
+  @@index([tenantId])
+}
+
+model Sale {
+  id         String   @id @default(cuid())
+  tenantId   String
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  number     Int
+  partyId    String?
+  party      Party?   @relation(fields: [partyId], references: [id])
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  subtotal   Float
+  vatTotal   Float
+  total      Float
+  paymentMethod String // cash | card | credit (veresiye)
+  cashAccountId String?
+  note       String?
+  createdAt  DateTime @default(now())
+
+  items      SaleItem[]
+  cariMovements CariMovement[]
+  cashMovements CashMovement[]
+
+  @@unique([tenantId, number])
+  @@index([tenantId])
+}
+
+model SaleItem {
+  id         String  @id @default(cuid())
+  saleId     String
+  sale       Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product @relation(fields: [productId], references: [id])
+  name       String  // snapshot
+  quantity   Float
+  unitPrice  Float
+  vatRate    Int
+  total      Float
+}
+
+model Purchase {
+  id         String   @id @default(cuid())
+  tenantId   String
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  number     Int
+  partyId    String
+  party      Party    @relation(fields: [partyId], references: [id])
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  invoiceNo  String?
+  subtotal   Float
+  vatTotal   Float
+  total      Float
+  paymentMethod String // cash | bank | credit
+  cashAccountId String?
+  dueDate    DateTime?
+  createdAt  DateTime @default(now())
+
+  items      PurchaseItem[]
+  cariMovements CariMovement[]
+  cashMovements CashMovement[]
+
+  @@unique([tenantId, number])
+  @@index([tenantId])
+}
+
+model PurchaseItem {
+  id         String  @id @default(cuid())
+  purchaseId String
+  purchase   Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product @relation(fields: [productId], references: [id])
+  name       String
+  quantity   Float
+  unitPrice  Float
+  vatRate    Int
+  total      Float
+}
+
+model CashMovement {
+  id            String   @id @default(cuid())
+  tenantId      String
+  tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  cashAccountId String
+  cashAccount   CashAccount @relation(fields: [cashAccountId], references: [id])
+  direction     String   // in | out
+  amount        Float
+  description   String
+  saleId        String?
+  sale          Sale?    @relation(fields: [saleId], references: [id])
+  purchaseId    String?
+  purchase      Purchase? @relation(fields: [purchaseId], references: [id])
+  createdAt     DateTime @default(now())
+
+  @@index([tenantId])
+}
+
+model CariMovement {
+  id         String   @id @default(cuid())
+  partyId    String
+  party      Party    @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  direction  String   // debit | credit (borç | alacak)
+  amount     Float
+  description String
+  saleId     String?
+  sale       Sale?    @relation(fields: [saleId], references: [id])
+  purchaseId String?
+  purchase   Purchase? @relation(fields: [purchaseId], references: [id])
+  createdAt  DateTime @default(now())
+
+  @@index([partyId])
+}

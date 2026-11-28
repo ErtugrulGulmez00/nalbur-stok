@@ -1,0 +1,33 @@
+node_modules/
+.next/
+out/
+
+# Environment
+.env
+.env.local
+.env.production
+
+# Local database
+prisma/dev.db
+prisma/dev.db-journal
+prisma/dev.db.backup
+*.sqlite
+*.sqlite-journal
+
+# Logs
+*.log
+dev.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Backups
+yedek-*.json
+
+# Demo
+_demo_v1/
