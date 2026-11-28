@@ -9,11 +9,17 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   if (!s) redirect("/giris");
 
   // Firma adı DB'den canlı çekilir — ayarlardan değiştirilince anında yansır
-  const tenant = await prisma.tenant.findUnique({
-    where: { id: s.tenantId },
-    select: { name: true },
-  });
-  const businessName = tenant?.name ?? s.businessName;
+  // Hata olursa session'dakini kullan (cold start / ağ sorununda sayfayı çöktürme)
+  let businessName = s.businessName;
+  try {
+    const tenant = await prisma.tenant.findUnique({
+      where: { id: s.tenantId },
+      select: { name: true },
+    });
+    if (tenant?.name) businessName = tenant.name;
+  } catch {
+    // keep session name
+  }
 
   return (
     <div className="panel-shell">
